@@ -1,0 +1,1577 @@
+import pygame 
+import sys
+import random
+import math
+# Constants
+FPS = 60
+WIDTH, HEIGHT = 790, 710 #Size of the entire screen
+SIDEBAR_WIDTH = 400 #Size of the sidebar
+TOTAL_WIDTH = WIDTH + SIDEBAR_WIDTH #total width of the board
+
+
+BOTTOM_BAR_HEIGHT = 200
+BOTTOM_BAR_Y = HEIGHT  #The bottom bar starts just below the board
+BOTTOM_BAR_COLOUR = (200, 200, 200) #colour of the bottom bar
+TOTAL_SCREEN_HEIGHT = HEIGHT + BOTTOM_BAR_HEIGHT #total height of the bar
+
+TERRAIN_COLOURS = { #Colours of terrains
+    'Forest': (34, 139, 34),  # Green 
+    'Water': (30, 144, 255),  # Blue
+    'Mountain': (165, 42, 42),  # Red
+    'Desert': (210, 180, 140),  # Yellow
+    'Swamp': (47, 79, 79)  # Grey
+}
+STRUCTURE_COLOURS = { #colours of structures
+    'Green': (0, 255, 0),  # Green
+    'Blue': (0, 0, 255),  # Blue
+    'White': (254, 254, 254)  # White
+}
+# Colous
+PLAYER_COLOURS = { #colours of player peices
+    '1': (255, 0, 0),  # Red for Player 1
+    '2': (0, 0, 254),   # Blue for Player 2
+    '3': (0, 255, 0), # green for Player 3
+    '4': (255, 255, 0) # yellow for Player 4
+}
+
+#colour for territorys
+BEAR_TERRITORY_COLOUR = (0, 0, 0)  # Red outline for bear territories
+COUGAR_TERRITORY_COLOUR = (255, 0, 0)  # Black outline for cougar territories
+
+# Initialize Pygame
+pygame.init()
+screen = pygame.display.set_mode((TOTAL_WIDTH, TOTAL_SCREEN_HEIGHT))
+pygame.display.set_caption('Cryptid Game')
+clock = pygame.time.Clock()
+
+# Game variables
+player_clues = {}
+question_response_player = None  #Player selected to respond to the question
+PLAYER_COUNT = 2  #Default
+current_player = 1 #deafult
+question_mode = False #whether the game is in question mode
+question_asker = None #player asking the question
+questioned_tile = None #the tile being questioned
+piece_type = 'square'  #default piece type
+game_phase = 'initial'  #starts with the initial phase
+search_mode = False  #whether the game is in search mode
+search_tile = None  #the tile being searched
+search_initiator = None  #the player who initiated the search
+cryptid_tile = None  #store the Cryptid tile coordinates
+active_clue_player = None  #tracks the player whose clues are being displayed
+#Button states (sidebar)
+square_active = False
+circle_active = False
+ask_active = False
+search_active = False
+board_choice = None 
+player_types = {} #Human or Computer
+ai_player_clue_list = [] #for the ai algorithm, possible types of clues
+
+board_choice= random.randint(1, 1) #random board choice
+
+#board setups
+if board_choice == 0:
+    hexagons = [ 
+        #Column 1
+        {'id': 1, 'x': 50, 'y': 50, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [2, 10]},
+        {'id': 2, 'x': 50, 'y': 121, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [1, 10, 11, 3]},
+        {'id': 3,'x': 50, 'y': 192, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [2, 11, 12, 4]},
+        {'id': 4,'x': 50, 'y': 263, 'terrain': 'Swamp', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [3, 12, 13, 5]},
+        {'id': 5,'x': 50, 'y': 334, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [4, 13, 14, 6]},
+        {'id': 6,'x': 50, 'y': 405, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [5, 14, 15, 7]},
+        {'id': 7,'x': 50, 'y': 476, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [6, 15, 16, 8]},
+        {'id': 8,'x': 50, 'y': 547, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [7, 16, 17, 9]},
+        {'id': 9,'x': 50, 'y': 618, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [8, 17, 18]},
+        #Column 2
+        {'id': 10,'x': 112, 'y':85, 'terrain': 'Desert', 'structure': {'type': 'Standing Stone', 'colour': 'Blue'}, 'territory': 'Bear', 'pieces': [],'neighbours': [1, 2, 11, 20, 19]},
+        {'id': 11,'x': 112, 'y':156, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [2, 3, 12, 21, 20, 10]},
+        {'id': 12,'x': 112, 'y':227, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [3, 4, 11, 13, 21, 22]},
+        {'id': 13,'x': 112, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [4, 5, 12, 14, 22, 23]},
+        {'id': 14,'x': 112, 'y':369, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [5, 6, 13, 15, 23, 24]},
+        {'id': 15,'x': 112, 'y':440, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [6, 7, 14, 16, 24, 25]},
+        {'id': 16,'x': 112, 'y':511, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [7, 8, 15, 17, 25, 26]},
+        {'id': 17,'x': 112, 'y':582, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [8, 9, 16, 18, 26, 27]},
+        {'id': 18,'x': 112, 'y':653, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [9, 17, 27]},
+        #Column 3
+        {'id': 19,'x': 174, 'y': 50, 'terrain': 'Desert', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [10, 20, 28]},
+        {'id': 20,'x': 174, 'y': 121, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [10, 11, 19, 21, 28, 29 ]},
+        {'id': 21,'x': 174, 'y': 192, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [11, 12, 20, 22, 29, 30 ]},
+        {'id': 22,'x': 174, 'y': 263, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [12, 13, 21, 23, 30, 31 ]},
+        {'id': 23,'x': 174, 'y': 334, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [13, 14, 22, 24, 31, 32]},
+        {'id': 24,'x': 174, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [14, 15, 23, 25, 32, 33]},
+        {'id': 25,'x': 174, 'y': 476, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [15, 16, 24, 26, 33, 34]},
+        {'id': 26,'x': 174, 'y': 547, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [16, 17, 25, 27, 34, 35]},
+        {'id': 27,'x': 174, 'y': 618, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [17, 18, 26, 35, 36]},
+        #Column 4
+        {'id': 28,'x': 236, 'y':85, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [19, 20, 29, 37, 38]},
+        {'id': 29,'x': 236, 'y':156, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [20, 21, 28, 30, 38, 39]},
+        {'id': 30,'x': 236, 'y':227, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [21, 22, 29, 31, 39, 40]},
+        {'id': 31,'x': 236, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [22, 23, 30, 32, 40, 41]},
+        {'id': 32,'x': 236, 'y':369, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [23, 24, 31, 33, 41, 42]},
+        {'id': 33,'x': 236, 'y':440, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [24, 25, 32, 34, 42, 43]},
+        {'id': 34,'x': 236, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [25, 26, 33, 35, 43, 44]},
+        {'id': 35,'x': 236, 'y':582, 'terrain': 'Water', 'structure': {'type': 'Standing Stone', 'colour': 'White'}, 'territory': None, 'pieces': [],'neighbours': [26, 27, 34, 36, 44, 45]},
+        {'id': 36,'x': 236, 'y':653, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [27, 35, 45]},
+        #Column 5
+        {'id': 37,'x': 298, 'y': 50, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [28, 38, 46]},
+        {'id': 38,'x': 298, 'y': 121, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [28, 29, 37, 39, 46, 47]},
+        {'id': 39,'x': 298, 'y': 192, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [29, 30, 38, 40, 47, 48]},
+        {'id': 40,'x': 298, 'y': 263, 'terrain': 'Forest', 'structure': {'type': 'Abandoned Shack', 'colour': 'Blue'}, 'territory': None, 'pieces': [],'neighbours': [30, 31, 39, 41, 48, 49]},
+        {'id': 41,'x': 298, 'y': 334, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [31, 32, 40, 42, 49, 50]},
+        {'id': 42,'x': 298, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [32, 33, 41, 43, 50, 51]},
+        {'id': 43,'x': 298, 'y': 476, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [33, 34, 42, 44, 51, 52]},
+        {'id': 44,'x': 298, 'y': 547, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [34, 35, 43, 45, 52, 53]},
+        {'id': 45,'x': 298, 'y': 618, 'terrain': 'Water', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [35, 36, 44, 53, 54]},
+        #Column 6
+        {'id': 46,'x': 360, 'y':85, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [37, 38, 47, 55, 56]},
+        {'id': 47,'x': 360, 'y':156, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [38, 39, 46, 48, 56, 57]},
+        {'id': 48,'x': 360, 'y':227, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [39, 40, 47, 49, 57, 58]},
+        {'id': 49,'x': 360, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [40, 41, 48, 50, 58, 59]},
+        {'id': 50,'x': 360, 'y':369, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [41, 42, 49, 51, 59, 60]},
+        {'id': 51,'x': 360, 'y':440, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [42, 43, 50, 52, 60, 61]},
+        {'id': 52,'x': 360, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [43, 44, 51, 53, 61, 62]},
+        {'id': 53,'x': 360, 'y':582, 'terrain': 'Mountain', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [44, 45, 52, 54, 62, 63]},
+        {'id': 54,'x': 360, 'y':653, 'terrain': 'Water', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [45, 53, 63]},
+        #Column 7
+        {'id': 55,'x': 422, 'y': 50, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [46, 56, 64]},
+        {'id': 56,'x': 422, 'y': 121, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [46, 47, 55, 57, 64, 65]},
+        {'id': 57,'x': 422, 'y': 192, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [47, 48, 56, 58, 65, 66]},
+        {'id': 58,'x': 422, 'y': 263, 'terrain': 'Desert', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [48, 49, 57, 59, 66, 67]},
+        {'id': 59,'x': 422, 'y': 334, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [49, 50, 58, 60, 67, 68]},
+        {'id': 60,'x': 422, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [50, 51, 59, 61, 68, 69]},
+        {'id': 61,'x': 422, 'y': 476, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [51, 52, 60, 62, 69, 70]},
+        {'id': 62,'x': 422, 'y': 547, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [52, 53, 61, 63, 70, 71]},
+        {'id': 63,'x': 422, 'y': 618, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [53, 54, 62, 71, 72]},
+        #Column 8
+        {'id': 64,'x': 484, 'y':85, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [55, 56, 65, 73, 74]},
+        {'id': 65,'x': 484, 'y':156, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [56, 57, 64, 66, 74, 75]},
+        {'id': 66,'x': 484, 'y':227, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [57, 58, 65, 67, 75, 76]},
+        {'id': 67,'x': 484, 'y':298, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [58, 59, 66, 68, 76, 77]},
+        {'id': 68,'x': 484, 'y':369, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [59, 60, 67, 69, 77, 78]},
+        {'id': 69,'x': 484, 'y':440, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [60, 61, 68, 70, 78, 79]},
+        {'id': 70,'x': 484, 'y':511, 'terrain': 'Desert', 'structure': {'type':'Standing Stone', 'colour': 'Green'}, 'territory': None, 'pieces': [],'neighbours': [61, 62, 69, 71, 79, 80]},
+        {'id': 71,'x': 484, 'y':582, 'terrain': 'Desert', 'structure': {'type':'Abandoned Shack', 'colour': 'Green'}, 'territory': None, 'pieces': [],'neighbours': [62, 63, 70, 72, 80, 81]},
+        {'id': 72,'x': 484, 'y':653, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [63, 71, 81]},
+        #Column 9
+        {'id': 73,'x': 546, 'y': 50, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [64, 74, 82]},
+        {'id': 74,'x': 546, 'y': 121, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [64, 65, 73, 75, 82, 83]},
+        {'id': 75,'x': 546, 'y': 192, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [65, 66, 74, 76, 83, 84]},
+        {'id': 76,'x': 546, 'y': 263, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [66, 67, 75, 77, 84, 85]},
+        {'id': 77,'x': 546, 'y': 334, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [67, 68, 76, 78, 85, 86]},
+        {'id': 78,'x': 546, 'y': 405, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [68, 69, 77, 79, 86, 87]},
+        {'id': 79,'x': 546, 'y': 476, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [69, 70, 78, 80, 87, 88]},
+        {'id': 80,'x': 546, 'y': 547, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [70, 71, 79, 81, 88, 89]},
+        {'id': 81,'x': 546, 'y': 618, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [71, 72, 80, 89, 90]},
+        #Column 10
+        {'id': 82,'x': 608, 'y':85, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [73, 74, 83, 91, 92]},
+        {'id': 83,'x': 608, 'y':156, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [74, 75, 82, 84, 92, 93]},
+        {'id': 84,'x': 608, 'y':227, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [75, 76, 83, 85, 93, 94]},
+        {'id': 85,'x': 608, 'y':298, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [76, 77, 84, 86, 94, 95]},
+        {'id': 86,'x': 608, 'y':369, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [77, 78, 85, 87, 95, 96]},
+        {'id': 87,'x': 608, 'y':440, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [78, 79, 86, 88, 96, 97]},
+        {'id': 88,'x': 608, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [79, 80, 87, 89, 97, 98]},
+        {'id': 89,'x': 608, 'y':582, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [80, 81, 88, 90, 98, 99]},
+        {'id': 90,'x': 608, 'y':653, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [81, 89, 99]},
+        #Column 11
+        {'id': 91,'x': 670, 'y': 50, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [82, 92, 100]},
+        {'id': 92,'x': 670, 'y': 121, 'terrain': 'Swamp', 'structure': {'type':'Abandoned Shack', 'colour': 'White'}, 'territory': 'Cougar', 'pieces': [],'neighbours': [82, 83, 91, 93, 100, 101]},
+        {'id': 93,'x': 670, 'y': 192, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [83, 84, 92, 94, 101, 102]},
+        {'id': 94,'x': 670, 'y': 263, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [84, 85, 93, 95, 102, 103]},
+        {'id': 95,'x': 670, 'y': 334, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [85, 86, 94, 96, 103, 104]},
+        {'id': 96,'x': 670, 'y': 405, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [86, 87, 95, 97, 104, 105]},
+        {'id': 97,'x': 670, 'y': 476, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [87, 88, 96, 98, 105, 106]},
+        {'id': 98,'x': 670, 'y': 547, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [88, 89, 97, 99, 106, 107]},
+        {'id': 99,'x': 670, 'y': 618, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [89, 90, 98, 107, 108]},
+        #Column 12
+        {'id': 100,'x': 732, 'y':85, 'terrain': 'Mountain', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [91, 92, 101]},
+        {'id': 101,'x': 732, 'y':156, 'terrain': 'Swamp', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [92, 93, 100, 102]},
+        {'id': 102,'x': 732, 'y':227, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [93, 94, 101, 103]},
+        {'id': 103,'x': 732, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [94, 95, 102, 104]},
+        {'id': 104,'x': 732, 'y':369, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [95, 96, 103, 105]},
+        {'id': 105,'x': 732, 'y':440, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [96, 97, 104, 106]},
+        {'id': 106,'x': 732, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [97, 98, 105, 107]},
+        {'id': 107,'x': 732, 'y':582, 'terrain': 'Water', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [98, 99, 106, 108]},
+        {'id': 108,'x': 732, 'y':653, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [99, 107]}
+    ]
+elif board_choice == 1:
+    hexagons = [ 
+        #Column 1
+        {'id': 1, 'x': 50, 'y': 50, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [2, 10]},
+        {'id': 2, 'x': 50, 'y': 121, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [1, 10, 11, 3]},
+        {'id': 3, 'x': 50, 'y': 192, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [2, 11, 12, 4]},
+        {'id': 4, 'x': 50, 'y': 263, 'terrain': 'Water', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [3, 12, 13, 5]},
+        {'id': 5, 'x': 50, 'y': 334, 'terrain': 'Mountain', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [4, 13, 14, 6]},
+        {'id': 6, 'x': 50, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [5, 14, 15, 7]},
+        {'id': 7, 'x': 50, 'y': 476, 'terrain': 'Water', 'structure': {'type':'Standing Stone', 'colour': 'Blue'}, 'territory': None, 'pieces': [],'neighbours': [6, 15, 16, 8]},
+        {'id': 8, 'x': 50, 'y': 547, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [7, 16, 17, 9]},
+        {'id': 9, 'x': 50, 'y': 618, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [8, 17, 18]},
+        #Column 2
+        {'id': 10, 'x': 112, 'y':85, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [1, 2, 11, 20, 19]},
+        {'id': 11, 'x': 112, 'y':156, 'terrain': 'Desert', 'structure': {'type':'Standing Stone', 'colour': 'Green'}, 'territory': None, 'pieces': [],'neighbours': [2, 3, 12, 21, 20, 10]},
+        {'id': 12, 'x': 112, 'y':227, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [3, 4, 11, 13, 21, 22]},
+        {'id': 13, 'x': 112, 'y':298, 'terrain': 'Water', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [4, 5, 12, 14, 22, 23]},
+        {'id': 14, 'x': 112, 'y':369, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [5, 6, 13, 15, 23, 24]},
+        {'id': 15, 'x': 112, 'y':440, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [6, 7, 14, 16, 24, 25]},
+        {'id': 16, 'x': 112, 'y':511, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [7, 8, 15, 17, 25, 26]},
+        {'id': 17, 'x': 112, 'y':582, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [8, 9, 16, 18, 26, 27]},
+        {'id': 18, 'x': 112, 'y':653, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [9, 17, 27]},      
+        #Column 3
+        {'id': 19, 'x': 174, 'y': 50, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [10, 20, 28]},
+        {'id': 20, 'x': 174, 'y': 121, 'terrain': 'Mountain', 'structure': {'type':'Abandoned Shack', 'colour': 'Blue'}, 'territory': None, 'pieces': [],'neighbours': [10, 11, 19, 21, 28, 29 ]},
+        {'id': 21, 'x': 174, 'y': 192, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [11, 12, 20, 22, 29, 30 ]},
+        {'id': 22, 'x': 174, 'y': 263, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [12, 13, 21, 23, 30, 31 ]},
+        {'id': 23, 'x': 174, 'y': 334, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [13, 14, 22, 24, 31, 32]},
+        {'id': 24, 'x': 174, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [14, 15, 23, 25, 32, 33]},
+        {'id': 25, 'x': 174, 'y': 476, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [15, 16, 24, 26, 33, 34]},
+        {'id': 26, 'x': 174, 'y': 547, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [16, 17, 25, 27, 34, 35]},
+        {'id': 27, 'x': 174, 'y': 618, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [17, 18, 26, 35, 36]},
+        #Column 4
+        {'id': 28, 'x': 236, 'y':85, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [19, 20, 29, 37, 38]},
+        {'id': 29, 'x': 236, 'y':156, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [20, 21, 28, 30, 38, 39]},
+        {'id': 30, 'x': 236, 'y':227, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [21, 22, 29, 31, 39, 40]},
+        {'id': 31, 'x': 236, 'y':298, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [22, 23, 30, 32, 40, 41]},
+        {'id': 32, 'x': 236, 'y':369, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [23, 24, 31, 33, 41, 42]},
+        {'id': 33, 'x': 236, 'y':440, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [24, 25, 32, 34, 42, 43]},
+        {'id': 34, 'x': 236, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [25, 26, 33, 35, 43, 44]},
+        {'id': 35, 'x': 236, 'y':582, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [26, 27, 34, 36, 44, 45]},
+        {'id': 36, 'x': 236, 'y':653, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [27, 35, 45]},      
+        #Column 5
+        {'id': 37, 'x': 298, 'y': 50, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [28, 38, 46]},
+        {'id': 38, 'x': 298, 'y': 121, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [28, 29, 37, 39, 46, 47]},
+        {'id': 39, 'x': 298, 'y': 192, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [29, 30, 38, 40, 47, 48]},
+        {'id': 40, 'x': 298, 'y': 263, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [30, 31, 39, 41, 48, 49]},
+        {'id': 41, 'x': 298, 'y': 334, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [31, 32, 40, 42, 49, 50]},
+        {'id': 42, 'x': 298, 'y': 405, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [32, 33, 41, 43, 50, 51]},
+        {'id': 43, 'x': 298, 'y': 476, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [33, 34, 42, 44, 51, 52]},
+        {'id': 44, 'x': 298, 'y': 547, 'terrain': 'Swamp', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [34, 35, 43, 45, 52, 53]},
+        {'id': 45, 'x': 298, 'y': 618, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [35, 36, 44, 53, 54]},
+        #Column 6
+        {'id': 46, 'x': 360, 'y':85, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [37, 38, 47, 55, 56]},
+        {'id': 47, 'x': 360, 'y':156, 'terrain': 'Water', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [38, 39, 46, 48, 56, 57]},
+        {'id': 48, 'x': 360, 'y':227, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [39, 40, 47, 49, 57, 58]},
+        {'id': 49, 'x': 360, 'y':298, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [40, 41, 48, 50, 58, 59]},
+        {'id': 50, 'x': 360, 'y':369, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [41, 42, 49, 51, 59, 60]},
+        {'id': 51, 'x': 360, 'y':440, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [42, 43, 50, 52, 60, 61]},
+        {'id': 52, 'x': 360, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [43, 44, 51, 53, 61, 62]},
+        {'id': 53, 'x': 360, 'y':582, 'terrain': 'Swamp', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [44, 45, 52, 54, 62, 63]},
+        {'id': 54, 'x': 360, 'y':653, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [45, 53, 63]},    
+        #Column 7
+        {'id': 55, 'x': 422, 'y': 50, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [46, 56, 64]},
+        {'id': 56, 'x': 422, 'y': 121, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [46, 47, 55, 57, 64, 65]},
+        {'id': 57, 'x': 422, 'y': 192, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [47, 48, 56, 58, 65, 66]},
+        {'id': 58, 'x': 422, 'y': 263, 'terrain': 'Swamp', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [48, 49, 57, 59, 66, 67]},
+        {'id': 59, 'x': 422, 'y': 334, 'terrain': 'Swamp', 'structure': {'type':'Standing Stone', 'colour': 'White'}, 'territory': None, 'pieces': [],'neighbours': [49, 50, 58, 60, 67, 68]},
+        {'id': 60, 'x': 422, 'y': 405, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [50, 51, 59, 61, 68, 69]},
+        {'id': 61, 'x': 422, 'y': 476, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [51, 52, 60, 62, 69, 70]},
+        {'id': 62, 'x': 422, 'y': 547, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [52, 53, 61, 63, 70, 71]},
+        {'id': 63, 'x': 422, 'y': 618, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [53, 54, 62, 71, 72]},
+        #Column 8
+        {'id': 64, 'x': 484, 'y':85, 'terrain': 'Desert', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [55, 56, 65, 73, 74]},
+        {'id': 65, 'x': 484, 'y':156, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [56, 57, 64, 66, 74, 75]},
+        {'id': 66, 'x': 484, 'y':227, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [57, 58, 65, 67, 75, 76]},
+        {'id': 67, 'x': 484, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [58, 59, 66, 68, 76, 77]},
+        {'id': 68, 'x': 484, 'y':369, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [59, 60, 67, 69, 77, 78]},
+        {'id': 69, 'x': 484, 'y':440, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [60, 61, 68, 70, 78, 79]},
+        {'id': 70, 'x': 484, 'y':511, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [61, 62, 69, 71, 79, 80]},
+        {'id': 71, 'x': 484, 'y':582, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [62, 63, 70, 72, 80, 81]},
+        {'id': 72, 'x': 484, 'y':653, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [63, 71, 81]},
+        #Column 9
+        {'id': 73, 'x': 546, 'y': 50, 'terrain': 'Desert', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [64, 74, 82]},
+        {'id': 74, 'x': 546, 'y': 121, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [64, 65, 73, 75, 82, 83]},
+        {'id': 75, 'x': 546, 'y': 192, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [65, 66, 74, 76, 83, 84]},
+        {'id': 76, 'x': 546, 'y': 263, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [66, 67, 75, 77, 84, 85]},
+        {'id': 77, 'x': 546, 'y': 334, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [67, 68, 76, 78, 85, 86]},
+        {'id': 78, 'x': 546, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [68, 69, 77, 79, 86, 87]},
+        {'id': 79, 'x': 546, 'y': 476, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [69, 70, 78, 80, 87, 88]},
+        {'id': 80, 'x': 546, 'y': 547, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [70, 71, 79, 81, 88, 89]},
+        {'id': 81, 'x': 546, 'y': 618, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [71, 72, 80, 89, 90]},
+        #Column 10
+        {'id': 82, 'x': 608, 'y':85, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [73, 74, 83, 91, 92]},
+        {'id': 83, 'x': 608, 'y':156, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [74, 75, 82, 84, 92, 93]},
+        {'id': 84, 'x': 608, 'y':227, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [75, 76, 83, 85, 93, 94]},
+        {'id': 85, 'x': 608, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [76, 77, 84, 86, 94, 95]},
+        {'id': 86, 'x': 608, 'y':369, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [77, 78, 85, 87, 95, 96]},
+        {'id': 87, 'x': 608, 'y':440, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [78, 79, 86, 88, 96, 97]},
+        {'id': 88, 'x': 608, 'y':511, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [79, 80, 87, 89, 97, 98]},
+        {'id': 89, 'x': 608, 'y':582, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [80, 81, 88, 90, 98, 99]},
+        {'id': 90, 'x': 608, 'y':653, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [81, 89, 99]},
+        #Column 11
+        {'id': 91, 'x': 670, 'y': 50, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [82, 92, 100]},
+        {'id': 92, 'x': 670, 'y': 121, 'terrain': 'Swamp', 'structure': {'type':'Abandoned Shack', 'colour': 'White'}, 'territory': None, 'pieces': [],'neighbours': [82, 83, 91, 93, 100, 101]},
+        {'id': 93, 'x': 670, 'y': 192, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [83, 84, 92, 94, 101, 102]},
+        {'id': 94, 'x': 670, 'y': 263, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [84, 85, 93, 95, 102, 103]},
+        {'id': 95, 'x': 670, 'y': 334, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [85, 86, 94, 96, 103, 104]},
+        {'id': 96, 'x': 670, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [86, 87, 95, 97, 104, 105]},
+        {'id': 97, 'x': 670, 'y': 476, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [87, 88, 96, 98, 105, 106]},
+        {'id': 98, 'x': 670, 'y': 547, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [88, 89, 97, 99, 106, 107]},
+        {'id': 99, 'x': 670, 'y': 618, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [89, 90, 98, 107, 108]},
+        #Column 12
+        {'id': 100, 'x': 732, 'y':85, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [91, 92, 101]},
+        {'id': 101, 'x': 732, 'y':156, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [92, 93, 100, 102]},
+        {'id': 102, 'x': 732, 'y':227, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [93, 94, 101, 103]},
+        {'id': 103, 'x': 732, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [94, 95, 102, 104]},
+        {'id': 104, 'x': 732, 'y':369, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [95, 96, 103, 105]},
+        {'id': 105, 'x': 732, 'y':440, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [96, 97, 104, 106]},
+        {'id': 106, 'x': 732, 'y':511, 'terrain': 'Mountain', 'structure': {'type':'Abandoned Shack', 'colour': 'Green'}, 'territory': None, 'pieces': [],'neighbours': [97, 98, 105, 107]},
+        {'id': 107, 'x': 732, 'y':582, 'terrain': 'Mountain', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [98, 99, 106, 108]},
+        {'id': 108, 'x': 732, 'y':653, 'terrain': 'Desert', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [99, 107]}
+        ]
+elif board_choice == 2:
+    hexagons = [       
+        #Column 1
+        {'id': 1, 'x': 50, 'y': 50, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [2, 10]},
+        {'id': 2, 'x': 50, 'y': 121, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [1, 10, 11, 3]},
+        {'id': 3, 'x': 50, 'y': 192, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [2, 11, 12, 4]},
+        {'id': 4, 'x': 50, 'y': 263, 'terrain': 'Swamp', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [3, 12, 13, 5]},
+        {'id': 5, 'x': 50, 'y': 334, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [4, 13, 14, 6]},
+        {'id': 6, 'x': 50, 'y': 405, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [5, 14, 15, 7]},
+        {'id': 7, 'x': 50, 'y': 476, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [6, 15, 16, 8]},
+        {'id': 8, 'x': 50, 'y': 547, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [7, 16, 17, 9]},
+        {'id': 9, 'x': 50, 'y': 618, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [8, 17, 18]},   
+        #Column 2
+        {'id': 10, 'x': 112, 'y':85, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [1, 2, 11, 20, 19]},
+        {'id': 11, 'x': 112, 'y':156, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [2, 3, 12, 21, 20, 10]},
+        {'id': 12, 'x': 112, 'y':227, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [3, 4, 11, 13, 21, 22]},
+        {'id': 13, 'x': 112, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [4, 5, 12, 14, 22, 23]},
+        {'id': 14, 'x': 112, 'y':369, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [5, 6, 13, 15, 23, 24]},
+        {'id': 15, 'x': 112, 'y':440, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [6, 7, 14, 16, 24, 25]},
+        {'id': 16, 'x': 112, 'y':511, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [7, 8, 15, 17, 25, 26]},
+        {'id': 17, 'x': 112, 'y':582, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [8, 9, 16, 18, 26, 27]},
+        {'id': 18, 'x': 112, 'y':653, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [9, 17, 27]}, 
+        #Column 3
+        {'id': 19, 'x': 174, 'y': 50, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [10, 20, 28]},
+        {'id': 20, 'x': 174, 'y': 121, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [10, 11, 19, 21, 28, 29 ]},
+        {'id': 21, 'x': 174, 'y': 192, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [11, 12, 20, 22, 29, 30 ]},
+        {'id': 22, 'x': 174, 'y': 263, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [12, 13, 21, 23, 30, 31 ]},
+        {'id': 23, 'x': 174, 'y': 334, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [13, 14, 22, 24, 31, 32]},
+        {'id': 24, 'x': 174, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [14, 15, 23, 25, 32, 33]},
+        {'id': 25, 'x': 174, 'y': 476, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [15, 16, 24, 26, 33, 34]},
+        {'id': 26, 'x': 174, 'y': 547, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [16, 17, 25, 27, 34, 35]},
+        {'id': 27, 'x': 174, 'y': 618, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [17, 18, 26, 35, 36]},
+        #Column 4
+        {'id': 28, 'x': 236, 'y':85, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [19, 20, 29, 37, 38]},
+        {'id': 29, 'x': 236, 'y':156, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [20, 21, 28, 30, 38, 39]},
+        {'id': 30, 'x': 236, 'y':227, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [21, 22, 29, 31, 39, 40]},
+        {'id': 31, 'x': 236, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [22, 23, 30, 32, 40, 41]},
+        {'id': 32, 'x': 236, 'y':369, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [23, 24, 31, 33, 41, 42]},
+        {'id': 33, 'x': 236, 'y':440, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [24, 25, 32, 34, 42, 43]},
+        {'id': 34, 'x': 236, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [25, 26, 33, 35, 43, 44]},
+        {'id': 35, 'x': 236, 'y':582, 'terrain': 'Water', 'structure': {'type':'Standing Stone', 'colour': 'Blue'}, 'territory': None, 'pieces': [],'neighbours': [26, 27, 34, 36, 44, 45]},
+        {'id': 36, 'x': 236, 'y':653, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [27, 35, 45]},
+        #Column 5
+        {'id': 37, 'x': 298, 'y': 50, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [28, 38, 46]},
+        {'id': 38, 'x': 298, 'y': 121, 'terrain': 'Swamp', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [28, 29, 37, 39, 46, 47]},
+        {'id': 39, 'x': 298, 'y': 192, 'terrain': 'Swamp', 'structure': {'type':'Abandoned Shack', 'colour': 'Green'}, 'territory': None, 'pieces': [],'neighbours': [29, 30, 38, 40, 47, 48]},
+        {'id': 40, 'x': 298, 'y': 263, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [30, 31, 39, 41, 48, 49]},
+        {'id': 41, 'x': 298, 'y': 334, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [31, 32, 40, 42, 49, 50]},
+        {'id': 42, 'x': 298, 'y': 405, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [32, 33, 41, 43, 50, 51]},
+        {'id': 43, 'x': 298, 'y': 476, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [33, 34, 42, 44, 51, 52]},
+        {'id': 44, 'x': 298, 'y': 547, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [34, 35, 43, 45, 52, 53]},
+        {'id': 45, 'x': 298, 'y': 618, 'terrain': 'Forest', 'structure': {'type':'Abandoned Shack', 'colour': 'White'}, 'territory': None, 'pieces': [],'neighbours': [35, 36, 44, 53, 54]},   
+        #Column 6
+        {'id': 46, 'x': 360, 'y':85, 'terrain': 'Mountain', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [37, 38, 47, 55, 56]},
+        {'id': 47, 'x': 360, 'y':156, 'terrain': 'Swamp', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [38, 39, 46, 48, 56, 57]},
+        {'id': 48, 'x': 360, 'y':227, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [39, 40, 47, 49, 57, 58]},
+        {'id': 49, 'x': 360, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [40, 41, 48, 50, 58, 59]},
+        {'id': 50, 'x': 360, 'y':369, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [41, 42, 49, 51, 59, 60]},
+        {'id': 51, 'x': 360, 'y':440, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [42, 43, 50, 52, 60, 61]},
+        {'id': 52, 'x': 360, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [43, 44, 51, 53, 61, 62]},
+        {'id': 53, 'x': 360, 'y':582, 'terrain': 'Water', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [44, 45, 52, 54, 62, 63]},
+        {'id': 54, 'x': 360, 'y':653, 'terrain': 'Forest', 'structure': None, 'territory': 'Cougar', 'pieces': [],'neighbours': [45, 53, 63]},        
+        #Column 7
+        {'id': 55, 'x': 422, 'y': 50, 'terrain': 'Water', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [46, 56, 64]},
+        {'id': 56, 'x': 422, 'y': 121, 'terrain': 'Mountain', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [46, 47, 55, 57, 64, 65]},
+        {'id': 57, 'x': 422, 'y': 192, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [47, 48, 56, 58, 65, 66]},
+        {'id': 58, 'x': 422, 'y': 263, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [48, 49, 57, 59, 66, 67]},
+        {'id': 59, 'x': 422, 'y': 334, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [49, 50, 58, 60, 67, 68]},
+        {'id': 60, 'x': 422, 'y': 405, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [50, 51, 59, 61, 68, 69]},
+        {'id': 61, 'x': 422, 'y': 476, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [51, 52, 60, 62, 69, 70]},
+        {'id': 62, 'x': 422, 'y': 547, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [52, 53, 61, 63, 70, 71]},
+        {'id': 63, 'x': 422, 'y': 618, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [53, 54, 62, 71, 72]},  
+        #Column 8
+        {'id': 64, 'x': 484, 'y':85, 'terrain': 'Water', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [55, 56, 65, 73, 74]},
+        {'id': 65, 'x': 484, 'y':156, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [56, 57, 64, 66, 74, 75]},
+        {'id': 66, 'x': 484, 'y':227, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [57, 58, 65, 67, 75, 76]},
+        {'id': 67, 'x': 484, 'y':298, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [58, 59, 66, 68, 76, 77]},
+        {'id': 68, 'x': 484, 'y':369, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [59, 60, 67, 69, 77, 78]},  
+        {'id': 69, 'x': 484, 'y':440, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [60, 61, 68, 70, 78, 79]},
+        {'id': 70, 'x': 484, 'y':511, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [61, 62, 69, 71, 79, 80]},
+        {'id': 71, 'x': 484, 'y':582, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [62, 63, 70, 72, 80, 81]},
+        {'id': 72, 'x': 484, 'y':653, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [63, 71, 81]},
+        #Column 9
+        {'id': 73, 'x': 546, 'y': 50, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [64, 74, 82]},
+        {'id': 74, 'x': 546, 'y': 121, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [64, 65, 73, 75, 82, 83]},
+        {'id': 75, 'x': 546, 'y': 192, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [65, 66, 74, 76, 83, 84]},
+        {'id': 76, 'x': 546, 'y': 263, 'terrain': 'Water', 'structure': {'type':'Standing Stone', 'colour': 'Green'}, 'territory': None, 'pieces': [],'neighbours': [66, 67, 75, 77, 84, 85]},
+        {'id': 77, 'x': 546, 'y': 334, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [67, 68, 76, 78, 85, 86]},
+        {'id': 78, 'x': 546, 'y': 405, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [68, 69, 77, 79, 86, 87]},
+        {'id': 79, 'x': 546, 'y': 476, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [69, 70, 78, 80, 87, 88]},
+        {'id': 80, 'x': 546, 'y': 547, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [70, 71, 79, 81, 88, 89]},
+        {'id': 81, 'x': 546, 'y': 618, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [71, 72, 80, 89, 90]},
+        #Column 10
+        {'id': 82, 'x': 608, 'y':85, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [73, 74, 83, 91, 92]},
+        {'id': 83, 'x': 608, 'y':156, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [74, 75, 82, 84, 92, 93]},
+        {'id': 84, 'x': 608, 'y':227, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [75, 76, 83, 85, 93, 94]},
+        {'id': 85, 'x': 608, 'y':298, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [76, 77, 84, 86, 94, 95]},
+        {'id': 86, 'x': 608, 'y':369, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [77, 78, 85, 87, 95, 96]},
+        {'id': 87, 'x': 608, 'y':440, 'terrain': 'Desert', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [78, 79, 86, 88, 96, 97]},
+        {'id': 88, 'x': 608, 'y':511, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [79, 80, 87, 89, 97, 98]},
+        {'id': 89, 'x': 608, 'y':582, 'terrain': 'Swamp', 'structure': {'type':'Standing Stone', 'colour': 'White'}, 'territory': None, 'pieces': [],'neighbours': [80, 81, 88, 90, 98, 99]},
+        {'id': 90, 'x': 608, 'y':653, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [81, 89, 99]},
+        #Column 11
+        {'id': 91, 'x': 670, 'y': 50, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [82, 92, 100]},
+        {'id': 92, 'x': 670, 'y': 121, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [82, 83, 91, 93, 100, 101]},
+        {'id': 93, 'x': 670, 'y': 192, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [83, 84, 92, 94, 101, 102]},
+        {'id': 94, 'x': 670, 'y': 263, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [84, 85, 93, 95, 102, 103]},
+        {'id': 95, 'x': 670, 'y': 334, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [85, 86, 94, 96, 103, 104]},
+        {'id': 96, 'x': 670, 'y': 405, 'terrain': 'Desert', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [86, 87, 95, 97, 104, 105]},
+        {'id': 97, 'x': 670, 'y': 476, 'terrain': 'Water', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [87, 88, 96, 98, 105, 106]},
+        {'id': 98, 'x': 670, 'y': 547, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [88, 89, 97, 99, 106, 107]},
+        {'id': 99, 'x': 670, 'y': 618, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [89, 90, 98, 107, 108]},
+        #Column 12
+        {'id': 100, 'x': 732, 'y':85, 'terrain': 'Desert', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [91, 92, 101]},
+        {'id': 101, 'x': 732, 'y':156, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [92, 93, 100, 102]},
+        {'id': 102, 'x': 732, 'y':227, 'terrain': 'Swamp', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [93, 94, 101, 103]},
+        {'id': 103, 'x': 732, 'y':298, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [94, 95, 102, 104]},
+        {'id': 104, 'x': 732, 'y':369, 'terrain': 'Forest', 'structure': {'type':'Abandoned Shack', 'colour': 'Blue'}, 'territory': None, 'pieces': [],'neighbours': [95, 96, 103, 105]},
+        {'id': 105, 'x': 732, 'y':440, 'terrain': 'Forest', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [96, 97, 104, 106]},
+        {'id': 106, 'x': 732, 'y':511, 'terrain': 'Mountain', 'structure': None, 'territory': None, 'pieces': [],'neighbours': [97, 98, 105, 107]},
+        {'id': 107, 'x': 732, 'y':582, 'terrain': 'Mountain', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [98, 99, 106, 108]},
+        {'id': 108, 'x': 732, 'y':653, 'terrain': 'Desert', 'structure': None, 'territory': 'Bear', 'pieces': [],'neighbours': [99, 107]}
+    ]
+
+
+# Sidebar Button definitions
+square_button = pygame.Rect(TOTAL_WIDTH - SIDEBAR_WIDTH + 50, 50, 100, 50)
+circle_button = pygame.Rect(TOTAL_WIDTH - SIDEBAR_WIDTH + 50, 120, 100, 50)
+ask_button = pygame.Rect(TOTAL_WIDTH - SIDEBAR_WIDTH + 50, 190, 100, 50)
+search_button = pygame.Rect(TOTAL_WIDTH - SIDEBAR_WIDTH + 50, 260, 100, 50)
+
+#Drawing the bottom bar
+def draw_bottom_bar():
+    global active_clue_player, player_clues
+
+    pygame.draw.rect(screen, BOTTOM_BAR_COLOUR, (0, BOTTOM_BAR_Y, TOTAL_WIDTH, BOTTOM_BAR_HEIGHT))  #background
+
+    font = pygame.font.Font(None, 24) #font
+    for i, button in enumerate(bottom_buttons): #this is so that they buttons can display players 1 through 4
+        player_id = i + 1  #starts from 1 not 0 
+
+        colour = PLAYER_COLOURS[str(player_id)]  #get the player's colour
+        pygame.draw.rect(screen, colour, button["rect"])  #player's button colour
+        button_text = f"Player {player_id} - Reveal Clues" #text for button
+        text_colour = (255, 255, 255) if sum(colour) < 400 else (0, 0, 0)  #adjust text for contrast
+
+        #render button text
+        text = font.render(button_text, True, text_colour)
+        text_rect = text.get_rect(center=button["rect"].center)
+        screen.blit(text, text_rect)
+
+    #get the clue to be displayed
+    if active_clue_player:
+        clues = player_clues.get(str(active_clue_player), [])
+        if clues:
+            clue_font = pygame.font.Font(None, 50)
+            clue_x = TOTAL_WIDTH - 1175
+            clue_y = BOTTOM_BAR_Y + 100  #Start below the buttons
+            for clue_dict in clues:
+                clue_text = clue_dict['clue']  #gets the clue
+                rendered_text = clue_font.render(clue_text, True, (0, 0, 0))
+                screen.blit(rendered_text, (clue_x, clue_y))
+                
+
+#Drawing the Side Bar
+def draw_sidebar():
+    #draws sidebar
+    pygame.draw.rect(screen, (200, 200, 200), (WIDTH, 0, SIDEBAR_WIDTH, HEIGHT))
+    font = pygame.font.Font(None, 36) 
+
+    #Square button
+    square_colour = (169, 169, 169) if square_active else (255, 255, 255)
+    pygame.draw.rect(screen, square_colour, square_button)
+    screen.blit(font.render('Square', True, (0, 0, 0)), (square_button.x + 10, square_button.y + 10))
+
+    #Circle button
+    circle_colour = (169, 169, 169) if circle_active else (255, 255, 255)
+    pygame.draw.rect(screen, circle_colour, circle_button)
+    screen.blit(font.render('Circle', True, (0, 0, 0)), (circle_button.x + 10, circle_button.y + 10))
+
+    #Ask button
+    ask_colour = (169, 169, 169) if ask_active else (255, 255, 255)
+    pygame.draw.rect(screen, ask_colour, ask_button)
+    screen.blit(font.render('Ask', True, (0, 0, 0)), (ask_button.x + 10, ask_button.y + 10))
+
+    #Search button
+    search_colour = (169, 169, 169) if search_active else (255, 255, 255)
+    pygame.draw.rect(screen, search_colour, search_button)
+    screen.blit(font.render('Search', True, (0, 0, 0)), (search_button.x + 10, search_button.y + 10))
+
+    #Draw dynamic player buttons with their colours
+    for i, button in enumerate(player_buttons):
+        player_id = i + 1  #starts from 1 not 0
+        if player_id == current_player:
+            pygame.draw.rect(screen, (169, 169, 169), button)  #grey colour for current player
+            player_text = f'Player {player_id} (Your Turn)'
+            text_colour = (0, 0, 0)  #black text
+        else:
+            colour = PLAYER_COLOURS[str(player_id)]
+            pygame.draw.rect(screen, colour, button)
+            player_text = f'Player {player_id}'
+            text_colour = (255, 255, 255) if sum(colour) < 400 else (0, 0, 0)  #text colour
+
+        screen.blit(font.render(player_text, True, text_colour), (button.x + 10, button.y + 10)) #building it
+
+#Player Count Screen
+def draw_player_count_screen():
+    #screen
+    screen.fill((0, 0, 0))  # Black background
+    font = pygame.font.Font(None, 72)
+    title = font.render("Select Player Count", True, (255, 255, 255))
+    title_rect = title.get_rect(center=(TOTAL_WIDTH // 2, HEIGHT // 4))
+    screen.blit(title, title_rect)
+
+    #buttons for player count
+    buttons = []
+    button_font = pygame.font.Font(None, 36)
+    for i in range(2, 5):  # Allow selection of 2 to 4 players
+        button = pygame.Rect(TOTAL_WIDTH // 2 - 100, HEIGHT // 2 - 50 + (i - 2) * 70, 200, 50)
+        pygame.draw.rect(screen, (255, 255, 255), button)
+        text = button_font.render(f"{i} Players", True, (0, 0, 0))
+        screen.blit(text, button.move(50, 10).topleft)
+        buttons.append((button, i))
+
+    # Human vs Computer option
+    hvsc_button = pygame.Rect(TOTAL_WIDTH // 2 - 100, HEIGHT // 2 + 150, 200, 50)
+    pygame.draw.rect(screen, (255, 255, 255), hvsc_button)
+    hvsc_text = button_font.render("Human vs Computer", True, (0, 0, 0))
+    screen.blit(hvsc_text, hvsc_button.move(50, 10).topleft)
+    buttons.append((hvsc_button, 'hvsc'))
+
+    #Computer vs Compyter option
+    cvsc_button = pygame.Rect(TOTAL_WIDTH // 2 - 100, HEIGHT // 2 + 250, 200, 50)
+    pygame.draw.rect(screen, (255, 255, 255), cvsc_button)
+    hvsc_text = button_font.render("Computer vs Computer", True, (0, 0, 0))
+    screen.blit(hvsc_text, cvsc_button.move(50, 10).topleft)
+    buttons.append((cvsc_button, 'cvsc'))
+
+    return buttons
+
+#drawing the main menu
+def draw_menu():
+    #screen
+    screen.fill((0, 0, 0))  #black background
+    font = pygame.font.Font(None, 72)
+    title = font.render("Cryptid Game", True, (255, 255, 255)) #title
+    title_rect = title.get_rect(center=(TOTAL_WIDTH // 2, HEIGHT // 4))
+    screen.blit(title, title_rect)
+
+    #buttons for the menu
+    play_button = pygame.Rect(TOTAL_WIDTH // 2 - 100, HEIGHT // 2 - 80, 200, 50) 
+    rules_button = pygame.Rect(TOTAL_WIDTH // 2 - 100, HEIGHT // 2, 200, 50)
+    quit_button = pygame.Rect(TOTAL_WIDTH // 2 - 100, HEIGHT // 2 + 80, 200, 50)
+
+    #draw buttons
+    pygame.draw.rect(screen, (255, 255, 255), play_button)
+    pygame.draw.rect(screen, (255, 255, 255), rules_button)
+    pygame.draw.rect(screen, (255, 255, 255), quit_button)
+    button_font = pygame.font.Font(None, 36)
+    play_text = button_font.render("Play", True, (0, 0, 0))
+    rules_text = button_font.render("Rules", True, (0, 0, 0))
+    quit_text = button_font.render("Quit", True, (0, 0, 0))
+    screen.blit(play_text, play_button.move(50, 10).topleft)
+    screen.blit(rules_text, rules_button.move(50, 10).topleft)
+    screen.blit(quit_text, quit_button.move(50, 10).topleft)
+
+    return play_button, rules_button, quit_button
+
+#player count scrren logic
+def player_count_screen():
+    global PLAYER_COUNT, squares_placed, PLAYER_COLOURS, player_buttons, bottom_buttons, player_types, ai_player_clue_list
+    #call draw_function
+    buttons = draw_player_count_screen()
+    pygame.display.flip()
+
+    #logic for button clicks
+    while True:
+        #for leaving the window
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            #button press
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                for button, mode in buttons:
+                    if button.collidepoint(event.pos):
+                        if isinstance(mode, int): #if sttement for player vs player buttons
+                            PLAYER_COUNT = mode
+                            print(f"Player count set to {PLAYER_COUNT}")
+
+                            #buttons on sidebar and squares placed
+                            squares_placed = {i: 0 for i in range(1, PLAYER_COUNT + 1)}
+                            player_buttons = [
+                                pygame.Rect(TOTAL_WIDTH - SIDEBAR_WIDTH + 50, 330 + (i - 1) * 70, 100, 50)
+                                for i in range(1, PLAYER_COUNT + 1)
+                            ]
+                            #bottom bar buttons
+                            button_width = (TOTAL_WIDTH - 20) // PLAYER_COUNT - 10
+                            bottom_buttons = [
+                                {"rect": pygame.Rect((i - 1) * (button_width + 10) + 10,BOTTOM_BAR_Y + 20,button_width,50), "player_id": i}
+                                for i in range(1, PLAYER_COUNT + 1)
+                            ]
+                            #creates te player types (human)
+                            player_types = {i: 'human' for i in range(1, PLAYER_COUNT + 1)}
+                            print(player_types)
+                            return  #exit to the game setup
+
+                        elif mode == 'hvsc':  #Human vs Computer mode
+                            PLAYER_COUNT = 2
+
+                            #buttons on sidebar and squares placed 
+                            squares_placed = {i: 0 for i in range(1, PLAYER_COUNT + 1)}
+                            player_buttons = [
+                                pygame.Rect(TOTAL_WIDTH - SIDEBAR_WIDTH + 50, 330 + (i - 1) * 70, 100, 50)
+                                for i in range(1, PLAYER_COUNT + 1)
+                            ]
+                            #bottom bar buttonsr
+                            button_width = (TOTAL_WIDTH - 20) // PLAYER_COUNT - 10
+                            bottom_buttons = [
+                                {"rect": pygame.Rect((i - 1) * (button_width + 10) + 10,BOTTOM_BAR_Y + 20,button_width,50), "player_id": i}
+                                for i in range(1, PLAYER_COUNT + 1)
+                            ]
+                            #creates te player types (human and computer)
+                            player_types = {1: 'human', 2: 'computer'}  
+                            print(player_types)
+
+                            #all possible types of clues
+                            ai_player_clue_list = [
+                                {'clue':'The habitat is on forest or desert', 'distance': '0', 'terrain': ['Forest','Desert'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on forest or water', 'distance': '0', 'terrain': ['Forest','Water'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on forest or swamp', 'distance': '0', 'terrain': ['Forest','Swamp'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on forest or mountain', 'distance': '0', 'terrain': ['Forest','Mountain'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on desert or water', 'distance': '0', 'terrain': ['Desert','Water'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on desert or swamp', 'distance': '0', 'terrain': ['Desert','Swamp'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on desert or mountain', 'distance': '0', 'terrain': ['Desert','Mountain'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on water or swamp', 'distance': '0', 'terrain': ['Water','Swamp'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on water or mountain', 'distance': '0', 'terrain': ['Water','Mountain'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on swamp or mountain', 'distance': '0', 'terrain': ['Swamp','Mountain'], 'structure': None, 'territory': None, 'valid': True},
+
+                                {'clue':'The habitat within one space of forest', 'distance': '1', 'terrain': 'Forest', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of desert', 'distance': '1', 'terrain': 'Desert', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of swamp', 'distance': '1', 'terrain': 'Swamp', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of mountain', 'distance': '1', 'terrain': 'Mountain', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of water', 'distance': '1', 'terrain': 'Water', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of animal territory', 'distance': '1', 'terrain': None, 'structure': None, 'territory': ['Bear','Cougar'], 'valid': True},
+
+                                {'clue':'The habitat within two spaces of standing stone', 'distance': '2', 'terrain': None, 'structure':{'type': 'Standing Stone', 'colour': None}, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within two spaces of abandoned shack', 'distance': '2', 'terrain': None, 'structure':{'type': 'Abandoned Shack', 'colour': None}, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within two spaces of bear territory', 'distance': '2', 'terrain': None, 'structure': None, 'territory': 'Bear', 'valid': True},
+                                {'clue':'The habitat within two spaces of bear territory', 'distance': '2', 'terrain': None, 'structure': None, 'territory': 'Cougar', 'valid': True},
+
+                                {'clue':'The habitat within three spaces of a blue structure', 'distance': '3', 'terrain': None, 'structure': {'type': None, 'colour': 'Blue'}, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within three spaces of a white structure', 'distance': '3', 'terrain': None, 'structure': {'type': None, 'colour': 'White'}, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within three spaces of a green structure', 'distance': '3', 'terrain': None, 'structure': {'type': None, 'colour': 'Green'}, 'territory': None, 'valid': True}
+                            ]
+                            return
+
+
+
+                        elif mode == 'cvsc':  #Human vs Computer mode
+                            PLAYER_COUNT = 4
+                            print("Game mode set to Human vs Computer.")
+
+                            #squares placed and sidebar buttons
+                            squares_placed = {i: 0 for i in range(1, PLAYER_COUNT + 1)}
+                            player_buttons = [
+                                pygame.Rect(TOTAL_WIDTH - SIDEBAR_WIDTH + 50, 330 + (i - 1) * 70, 100, 50)
+                                for i in range(1, PLAYER_COUNT + 1)
+                            ]
+                            #bottom bar buttons
+                            button_width = (TOTAL_WIDTH - 20) // PLAYER_COUNT - 10
+                            bottom_buttons = [
+                                {"rect": pygame.Rect((i - 1) * (button_width + 10) + 10,BOTTOM_BAR_Y + 20,button_width,50), "player_id": i}
+                                for i in range(1, PLAYER_COUNT + 1)
+                            ]
+                            #player types (computer)
+                            player_types = {1: 'computer', 2: 'computer', 3: 'computer', 4: 'computer'}  # Mark player 2 as computer
+                            print(player_types)
+
+                            #all possible types of clues
+                            ai_player_clue_list = [
+                                {'clue':'The habitat is on forest or desert', 'distance': '0', 'terrain': ['Forest','Desert'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on forest or water', 'distance': '0', 'terrain': ['Forest','Water'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on forest or swamp', 'distance': '0', 'terrain': ['Forest','Swamp'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on forest or mountain', 'distance': '0', 'terrain': ['Forest','Mountain'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on desert or water', 'distance': '0', 'terrain': ['Desert','Water'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on desert or swamp', 'distance': '0', 'terrain': ['Desert','Swamp'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on desert or mountain', 'distance': '0', 'terrain': ['Desert','Mountain'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on water or swamp', 'distance': '0', 'terrain': ['Water','Swamp'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on water or mountain', 'distance': '0', 'terrain': ['Water','Mountain'], 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat is on swamp or mountain', 'distance': '0', 'terrain': ['Swamp','Mountain'], 'structure': None, 'territory': None, 'valid': True},
+
+                                {'clue':'The habitat within one space of forest', 'distance': '1', 'terrain': 'Forest', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of desert', 'distance': '1', 'terrain': 'Desert', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of swamp', 'distance': '1', 'terrain': 'Swamp', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of mountain', 'distance': '1', 'terrain': 'Mountain', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of water', 'distance': '1', 'terrain': 'Water', 'structure': None, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within one space of animal territory', 'distance': '1', 'terrain': None, 'structure': None, 'territory': ['Bear','Cougar'], 'valid': True},
+
+                                {'clue':'The habitat within two spaces of standing stone', 'distance': '2', 'terrain': None, 'structure':{'type': 'Standing Stone', 'colour': None}, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within two spaces of abandoned shack', 'distance': '2', 'terrain': None, 'structure':{'type': 'Abandoned Shack', 'colour': None}, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within two spaces of bear territory', 'distance': '2', 'terrain': None, 'structure': None, 'territory': 'Bear', 'valid': True},
+                                {'clue':'The habitat within two spaces of bear territory', 'distance': '2', 'terrain': None, 'structure': None, 'territory': 'Cougar', 'valid': True},
+
+                                {'clue':'The habitat within three spaces of a blue structure', 'distance': '3', 'terrain': None, 'structure': {'type': None, 'colour': 'Blue'}, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within three spaces of a white structure', 'distance': '3', 'terrain': None, 'structure': {'type': None, 'colour': 'White'}, 'territory': None, 'valid': True},
+                                {'clue':'The habitat within three spaces of a green structure', 'distance': '3', 'terrain': None, 'structure': {'type': None, 'colour': 'Green'}, 'territory': None, 'valid': True}
+                            ]
+                            return
+                        
+#logic for the main menu
+def main_menu():
+    #displaying
+    while True:
+        play_button, rules_button, quit_button = draw_menu()
+        pygame.display.flip()
+
+        #event handling
+        for event in pygame.event.get():
+            #x button on window
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                #play button takes you to player count screen
+                if play_button.collidepoint(event.pos):
+                    print("Starting the game...")
+                    player_count_screen() 
+                    return
+                #rules button takes you to rules page 
+                elif rules_button.collidepoint(event.pos):
+                    print("Opening rules page...")
+                    rules_page()
+                #quit button exits window  
+                elif quit_button.collidepoint(event.pos):
+                    print("Quitting the game...")
+                    pygame.quit()
+                    sys.exit()
+
+#Rules page function
+def rules_page():
+    #for scroll bar
+    dragging = False
+    #font and title font for the page
+    font = pygame.font.Font(None, 28)
+    title_font = pygame.font.Font(None, 48)
+
+    #rules text
+    rules = [
+        "Cryptid Game Rules:",
+        "- The aim of the game is to find the 'Cryptid'",
+        "",
+        "- Players will look at their clues, which will give them an idea of where the 'Cryptid' CAN and CAN'T be...",
+        "",
+        "- To Start each player takes turns placing cubes on the board until each player has placed TWO cubes each,",
+        "Cubes signify where the 'Cryptid' isn't & Discs signify where the 'Cryptid' could be.",
+        "Neither a Cube or a Disc can be placed on a tile where a Cube already exists",
+        "",
+        "- Once all players have placed two cubes each player one will choose to 'Ask' a question or 'Search' a location",
+        "",
+        "- 'ASK' when asking a question you choose a player to ask and then choose a tile on the board,",
+        "if the 'Cryptid' could be there according to the asked players clues they will place a disc,",
+        "if the 'Cryptid' cannot be there according to the asked players clues they will place a cube.",
+        "If the player places a cube then the player who asked the question needs to place a cube of their own somewhere else.",
+        "",
+        "- 'SEARCH' if a player searches a tile for the 'Cryptid' they select it and place one of their own Discs on said tile,",
+        "from here each player will be asked if according to their clues if the 'Cryptid' could be on this tile, placing a Discs",
+        "if the 'Cryptid' could be there and Cubes if it cannot be there. If all players place a Disc the 'Cryptid' is found and the player",
+        "who started the search is the winner of the game. However, if in the sequence a player places a Cube then this is not the location",
+        "of the 'Cryptid' and the player who searched the tile has to place a cube of their own in a different valid location",
+        "",
+        "- Players will take turns Asking questions & Searching Locations until the 'Cryptid' has been found!"
+    ]
+
+    #scroll variables
+    scroll_offset = 0
+    max_scroll = len(rules) * 40 - (HEIGHT - 200)  #total scrollable height
+    scroll_bar_rect = pygame.Rect(
+        TOTAL_WIDTH - SIDEBAR_WIDTH + 350,  
+        100,  #top position
+        20,  # width
+        HEIGHT - 200  #heigt
+    )
+
+    dragging = False  #initialize dragging state
+
+    while True:
+        screen.fill((0, 0, 0))  #black background
+        title = title_font.render("Rules", True, (255, 255, 255))
+        title_rect = title.get_rect(center=(TOTAL_WIDTH // 2, 50))
+        screen.blit(title, title_rect)
+
+        #render rules text with scroll
+        for i, rule in enumerate(rules):
+            rule_text = font.render(rule, True, (255, 255, 255))
+            text_y = 100 + i * 40 - scroll_offset
+            if 100 <= text_y <= HEIGHT - 100:  #only render visible text
+                screen.blit(rule_text, (50, text_y))
+
+        #scroll bar
+        pygame.draw.rect(screen, (169, 169, 169), scroll_bar_rect)  #scroll bar track
+        scroll_bar_height = max(50, (HEIGHT - 200) * (HEIGHT - 200) // (len(rules) * 40)) 
+        scroll_bar_position = scroll_bar_rect.y + (scroll_offset * (HEIGHT - 200 - scroll_bar_height)) // max(1, max_scroll)
+        current_scroll_bar = pygame.Rect(
+            scroll_bar_rect.x, scroll_bar_position, scroll_bar_rect.width, scroll_bar_height
+        )
+        pygame.draw.rect(screen, (255, 255, 255), current_scroll_bar)
+
+        #back button
+        back_button = pygame.Rect(TOTAL_WIDTH // 2 - 100, HEIGHT - 100, 200, 50)
+        pygame.draw.rect(screen, (255, 255, 255), back_button)
+        back_text = font.render("Back", True, (0, 0, 0))
+        screen.blit(back_text, back_button.move(50, 10).topleft)
+
+        pygame.display.flip()
+
+        # Event handling
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            elif event.type == pygame.MOUSEBUTTONDOWN:
+                if back_button.collidepoint(event.pos):
+                    return  #return to the main menu
+                if current_scroll_bar.collidepoint(event.pos):
+                    dragging = True  #start dragging the scroll bar
+                    drag_start_y = event.pos[1]
+                    scroll_start_offset = scroll_offset
+            elif event.type == pygame.MOUSEBUTTONUP:
+                dragging = False  #stop dragging
+            elif event.type == pygame.MOUSEMOTION and dragging:
+                #calculate scroll based on drag distance
+                drag_distance = event.pos[1] - drag_start_y
+                scroll_offset = min(max(0, scroll_start_offset + drag_distance * max_scroll // (HEIGHT - 200)), max_scroll)
+            elif event.type == pygame.MOUSEWHEEL:
+                #scroll using the mouse wheel
+                scroll_offset = min(max(0, scroll_offset - event.y * 40), max_scroll)
+
+def draw_hexagon(surface, colour, x, y, size, border=0, border_colour=(0, 0, 0)):
+    angle_offset = 0  #needed so that it starts with the flat at the top and not a point
+    #draws hexagon
+    points = [
+        (x + size * math.cos(angle_offset + math.pi * 2 * i / 6),
+         y + size * math.sin(angle_offset + math.pi * 2 * i / 6))
+        for i in range(6)
+    ]
+    
+    #draw the filled hexagon
+    pygame.draw.polygon(surface, colour, points)
+
+    #draw the hexagon border if specified
+    if border:
+        pygame.draw.polygon(surface, border_colour, points, border)
+
+#frawing the board
+def draw_board():
+    global player_clues
+    global hexagons
+    global questioned_tile
+    #calculate grid coordinates and map to hexagon list indices
+    for hex in hexagons:
+        x = hex['x']
+        y = hex['y']
+        #sets the terrain colours
+        terrain = hex['terrain']
+        terrain_colour = TERRAIN_COLOURS.get(terrain, (255, 255, 255))
+
+        #draws the hexagons
+        draw_hexagon(screen, terrain_colour, x, y, 40)  #40 is the size
+
+        #sets up the territory colours
+        if hex.get('territory'):
+            border_colour = BEAR_TERRITORY_COLOUR if hex['territory'] == 'Bear' else COUGAR_TERRITORY_COLOUR
+            draw_hexagon(screen, terrain_colour, x, y, 40, border=4, border_colour=border_colour)
+
+        #adds the structures
+        if hex.get('structure'):
+            structure = hex['structure']
+            structure_type = structure['type']
+            structure_colour = STRUCTURE_COLOURS.get(structure.get('colour'))
+            draw_structure(screen, structure_type, structure_colour, x, y, 20)  # Assuming 20 is the structure size
+
+        #if this hex should be highlighted as the questioned tile or search tile
+        if hex == questioned_tile:
+            draw_hexagon(screen, terrain_colour, x, y, 40, border=4, border_colour=(255, 255, 0))  # Yellow border
+        if hex == search_tile:
+            draw_hexagon(screen, terrain_colour, x, y, 40, border=4, border_colour=(255, 255, 0))  # Yellow border
+        
+        #how the pieces appear
+        offset_x = x - 20  #where the first piece on a hex appears
+        for piece in hex.get('pieces', []):
+            player_colour = PLAYER_COLOURS.get(piece['player'], (255, 255, 255))  #default white if undefined if not player colour
+            piece_type = piece['type'] #gets the type
+
+            #draws .rect for a square and .circle for a circle
+            if piece_type == 'square':
+                piece_rect = pygame.Rect(offset_x, y + 23, 10, 10)  # Position and size of the square
+                pygame.draw.rect(screen, player_colour, piece_rect)
+            elif piece_type == 'circle':
+                circle_center = (offset_x + 5, y + 28)  # Center of the circle (+5 and +28 to center within the square bounds)
+                pygame.draw.circle(screen, player_colour, circle_center, 5)  # Radius of 5
+
+            offset_x += 12  #where the next piece is placed
+        #generates the player clues    
+        player_clues = generate_clues(hex, PLAYER_COUNT)
+
+#logic for drawing thr structures
+def draw_structure(surface, structure_type, colour, x, y, size):
+    #abandoned shack
+    if structure_type == 'Abandoned Shack':
+        #draw a triangle to represent an Abandoned Shack
+        points = [
+            (x, y - size),        #top point
+            (x - size, y + size),  #bottom-left
+            (x + size, y + size)   #bottom-right
+        ]
+        pygame.draw.polygon(surface, colour, points) #.polygon is used
+
+    elif structure_type == 'Standing Stone':
+        # Draw an octagon to represent Standing Stones
+        points = [
+            (x - size * 0.5, y - size),  #top left
+            (x + size * 0.5, y - size),  #top right
+            (x + size, y - size * 0.5),  #right top
+            (x + size, y + size * 0.5),  #right bottom
+            (x + size * 0.5, y + size),  #bottom right
+            (x - size * 0.5, y + size),  #bottom left
+            (x - size, y + size * 0.5),  #left bottom
+            (x - size, y - size * 0.5)   #left top
+        ]
+        pygame.draw.polygon(surface, colour, points)#.polygon is used
+
+#logic for mouse clicks
+def handle_mouse_click(pos):
+    global square_active, circle_active, ask_active, search_active, piece_type
+    global question_mode, search_mode, question_response_player, active_clue_player
+
+    x, y = pos #where on the scrren is clicked
+
+    #check if click is on sidebar buttons
+    if square_button.collidepoint(x, y):
+        if game_phase in ('initial', 'main', 'asker_place_square'):  #squares are valid in both phases
+            piece_type = 'square'
+            square_active = True
+            circle_active = False  #deactivate conflicting button
+            ask_active = False
+            search_active = False
+            print("Square selected.")
+
+    elif circle_button.collidepoint(x, y):
+        if game_phase == 'main':  #circles can only be placed in the main phase
+            piece_type = 'circle'
+            circle_active = True
+            square_active = False  #deactivate conflicting button
+            ask_active = False
+            search_active = False
+            print("Circle selected.")
+        else:
+            print("You cannot place circles at this time.")
+
+    elif ask_button.collidepoint(x, y):
+        if search_mode:
+            print("You cannot use 'Ask' while a search is active.")
+            return
+        if game_phase == 'main':  #questions are valid only in the main phase
+            question_mode = True
+            ask_active = True
+            search_active = False  #deactivate conflicting button
+            question_response_player = None  #reset responding player for new question
+            print("Select a player to respond to the question from the sidebar.")
+        else:
+            print("You cannot ask questions during the initial phase.")
+
+    elif search_button.collidepoint(x, y):
+        if question_mode:
+            print("You cannot use 'Search' while a question is active.")
+            return
+        if game_phase == 'main':  #searching is valid only in the main phase
+            search_mode = True
+            search_active = True
+            ask_active = False  #deactivate conflicting button
+            print("Select a hex to search.")
+        else:
+            print("You cannot search during the initial phase.")
+
+    #handle player selection during question mode
+    if question_mode and question_response_player is None:
+        for i, button in enumerate(player_buttons):
+            player_id = i + 1
+            if player_id == current_player:
+                print("You cannot select yourself to respond to a question.")
+                continue  # Skip the current player's button
+            if button.collidepoint(x, y):
+                question_response_player = player_id #sets response player to the clicked player
+                print(f"Player {question_response_player} selected to respond to the question.")
+                print("Now select a hex to question.")
+                return
+
+    #check if the click is on a bottom bar button
+    for button in bottom_buttons:
+        if button["rect"].collidepoint(x, y):
+            active_clue_player = button["player_id"]  #update the active clue player
+            print(f"Player {active_clue_player}'s clues displayed.")
+            return
+
+    #handle board interaction
+    clicked_hex = get_clicked_hexagon(x, y)
+    if clicked_hex:
+        #question
+        if question_mode:
+            if question_response_player is None:
+                print("You must select a responding player first.")
+            else:
+                handle_question(clicked_hex)
+        #search
+        elif search_mode:
+            handle_search(clicked_hex)
+        #for initial phase
+        else:
+            place_piece(clicked_hex, piece_type, current_player)
+    else:
+        print("Click within the valid hex area.")
+
+
+#logic for question handling
+def handle_question(hex):
+    global current_player, question_mode, question_asker, questioned_tile, question_response_player
+
+    #cant question tiles with squares on them
+    if any(piece['type'] == 'square' for piece in hex['pieces']):
+        print("You cannot question a tile that already has a square.")
+        question_mode = False
+        question_response_player = None
+        return
+
+    #variable setting
+    questioned_tile = hex  #questioned_tile holds the hexagon
+    question_mode = False
+    question_asker = current_player #savesthe player whos turn it is for a response or just to keep the turn order
+    current_player = question_response_player #sets the current player to the player who is responding
+    question_response_player = None
+
+    print(f"Player {question_asker} questioned tile at ({hex['x']}, {hex['y']}).")
+    print(f"Player {current_player}, please place a piece on the questioned tile.")
+
+
+#Function for getting the clicked hexagon
+def get_clicked_hexagon(x, y):
+    global hexagons 
+    #finds the hex
+    for hex in hexagons:
+        hex_x, hex_y = hex['x'], hex['y']
+        radius = 40 
+        distance = math.sqrt((x - hex_x) ** 2 + (y - hex_y) ** 2)
+        if distance <= radius:  # click is within the hexagon's radius
+            return hex
+    return None
+
+#logic for searching
+def handle_search(clicked_hex):
+    """Handles the search process initiated by a player on a clicked hexagon."""
+    global search_mode, search_tile, search_initiator, current_player
+
+    #check if the hex already has a square
+    if any(piece['type'] == 'square' for piece in clicked_hex['pieces']):
+        print("You cannot search a tile that already has a square.")
+        search_mode = False
+        return
+
+    #start the search
+    search_tile = clicked_hex  #store the hex
+    search_initiator = current_player #sets the search initiator to keep track of the player who started the search
+    search_mode = False
+
+    #place the search initiators circle on the searched hex
+    clicked_hex['pieces'].append({'type': 'circle', 'player': str(current_player)})
+    print(f"Player {current_player} started a search at tile ({clicked_hex['x']}, {clicked_hex['y']}).")
+
+    #pass the turn to the next player
+    current_player = (current_player % PLAYER_COUNT) + 1
+    print(f"Player {current_player}, please respond to the search.")
+
+#Function for placing a piece
+def place_piece(hex, piece_type, player_id):
+    global current_player, game_phase, squares_placed, questioned_tile, question_asker, search_initiator, search_tile
+
+    #initial Phase where Players place their initial squares
+    if game_phase == 'initial':
+        #players place 2 squares each
+        if piece_type == 'square' and squares_placed[current_player] < 2:
+            #check if the hex already has a square
+            if not any(piece['type'] == 'square' for piece in hex['pieces']):
+                hex['pieces'].append({'type': 'square', 'player': str(player_id)})  #ensure player_id is stored as an string
+                #increments squares placed
+                squares_placed[player_id] += 1
+                print(f"Player {player_id} placed an initial square on hex at ({hex['x']}, {hex['y']}).")
+                print(f"Hex pieces now: {hex['pieces']}")
+
+                #check if the initial phase is complete
+                if all(count == 2 for count in squares_placed.values()):
+                    game_phase = 'main'  # Transition to the main phase
+                    print("All players have placed their squares. Transitioning to the main phase.")
+
+                #switch to the next player's turn
+                current_player = (current_player % PLAYER_COUNT) + 1
+            else:
+                print("A square already exists on this hex. Choose another hex.")
+        else:
+            print("You must place squares during the initial phase.")
+        return
+
+    #main Phase handle normal gameplay
+    if game_phase == 'main':
+        #handle active question
+        if questioned_tile:
+            print(questioned_tile)
+            if hex['x'] != questioned_tile['x'] and hex['y'] != questioned_tile['y']:
+                print("You can only place a piece on the questioned hex during a search.")
+                return
+            #end the question and transition to the 'asker_place_square' phase
+            if piece_type == 'square' and not any(piece['type'] == 'square' for piece in hex['pieces']):
+                hex['pieces'].append({'type': 'square', 'player': str(player_id)})
+                print(f"Player {player_id} placed a square on the questioned hex.")
+                game_phase = 'asker_place_square'
+                current_player = question_asker
+                print(f"Player {current_player}, it's your turn to play.")
+            #end the questioning phase and return to the main phase
+            elif piece_type == 'circle' and not any(piece['type'] == 'square' for piece in hex['pieces']):
+                hex['pieces'].append({'type': 'circle', 'player': str(player_id)})
+                print(f"Player {player_id} placed a circle on the questioned hex.")
+                next_player = (question_asker % PLAYER_COUNT) + 1
+                questioned_tile = None
+                question_asker = None
+                game_phase = 'main'
+                current_player = next_player
+                print(f"Player {current_player}, it's now your turn.")
+            else:
+                print("Invalid placement. You must place a valid piece on the questioned hex.")
+
+            return
+
+        #handle active search
+        if search_tile:
+            if hex['x'] != search_tile['x'] and hex['y'] != search_tile['y']:
+                print("You can only place a piece on the searched hex during a search.")
+                return
+
+            # Restrict the searching player to only placing a circle
+            if current_player == search_initiator:
+                if piece_type == 'circle' and not any(piece['type'] == 'square' for piece in hex['pieces']):
+                    hex['pieces'].append({'type': 'circle', 'player': str(player_id)})
+                    print(f"Player {player_id} placed a circle on the searched hex.")
+
+                    #pass the turn to the next player
+                    current_player = (current_player % PLAYER_COUNT) + 1
+                    print(f"Player {current_player}, please place a piece on the searched hex.")
+                else:
+                    print("You can only place a circle on the searched hex.")
+                return
+
+            #allow other players to place either a square or a circle
+            else:
+                #end the question and transition to the 'asker_place_square' phase
+                if piece_type == 'square' and not any(piece['type'] == 'square' for piece in hex['pieces']):
+                    hex['pieces'].append({'type': 'square', 'player': str(player_id)})
+                    print(f"Player {player_id} placed a square on the searched hex. The search ends.")
+                    game_phase = 'asker_place_square'
+                    current_player = search_initiator
+                    print(f"Player {current_player}, it's your turn to play.")
+                #end the search and transition back to the main phase
+                elif piece_type == 'circle' and not any(piece['type'] == 'square' for piece in hex['pieces']):
+                    hex['pieces'].append({'type': 'circle', 'player': str(player_id)})
+                    print(f"Player {player_id} placed a circle on the searched hex.")
+
+                    #pass the turn to the next player
+                    next_player = (current_player % PLAYER_COUNT) + 1
+                    if next_player == search_initiator:
+                        #all players placed circles end game
+                        print(print(f"All players placed circles. The Cryptid is found! at hex ID: {search_tile['id']}, Terrain: {search_tile['terrain']}, Structure: {search_tile.get('structure', 'None')}, Territory: {search_tile.get('territory', 'None')}."))
+                        print(f"Player {search_initiator} wins!")
+                        pygame.quit()
+                        sys.exit()
+                    #next player
+                    current_player = next_player
+                    print(f"Player {current_player}, please place a piece on the searched hex.")
+                else:
+                    print("Invalid placement. You must place a valid piece.")
+                return
+
+    #search initiator or question askers turn to place a square after the search or question ends
+    elif game_phase == 'asker_place_square':
+        if current_player == search_initiator or question_asker:
+            #cant place on a tile with a square
+            if (hex['x'], hex['y']) == search_tile:
+                print("You cannot place a square on the search hex.")
+                return
+            if (hex['x'], hex['y']) == questioned_tile:
+                print("You cannot place a square on the questioned hex.")
+                return
+
+            #places a square on a tile
+            if piece_type == 'square' and not any(piece['type'] == 'square' for piece in hex['pieces']):
+                hex['pieces'].append({'type': 'square', 'player': str(player_id)})
+                search_tile = None
+                search_initiator = None
+                questioned_tile = None
+                question_asker = None
+                game_phase = 'main'  #transition back to the main phase
+                current_player = (current_player % PLAYER_COUNT) + 1
+                print("Transitioning back to the main phase.")
+            else:
+                print("Invalid placement. Choose another hex for your square.")
+        else:
+            print(f"It's not your turn to place a square. Current player: {current_player}, Initiator: {search_initiator}")
+
+
+def generate_clues(hex, player_count):
+    
+    cryptid_location= {'x': hex['x'], 'y': hex['y']}
+
+    #clues for each board, used for both human and ai players
+    if board_choice == 0:
+        player_clues = [
+            {'clue':'The habitat is on desert or swamp', 'distance': '0', 'terrain': ['Desert','Swamp'], 'structure': None, 'territory': None},
+            {'clue':'The habitat is on forest or swamp', 'distance': '0', 'terrain': ['Forest','Swamp'], 'structure': None, 'territory': None},
+            {'clue':'The habitat is within one space of desert', 'distance': '1', 'terrain': 'Desert', 'structure': None, 'territory': None},
+            {'clue':'The habitat is within one space of forest', 'distance': '1', 'terrain': 'Forest', 'structure': None, 'territory': None}
+        ]
+
+    elif board_choice == 1:
+        player_clues = [
+            {'clue':'The habitat is within three spaces of a blue structure', 'distance': '3', 'terrain': None, 'structure': {'type': None, 'colour': 'Blue'}, 'territory': None},
+            {'clue':'The habitat is within one space of forest', 'distance': '1', 'terrain': 'Forest', 'structure': None, 'territory': None},
+            {'clue':'The habitat is on desert or mountain', 'distance': '0', 'terrain': ['Desert', 'Mountain'], 'structure': None, 'territory': None},
+            {'clue':'The habitat is within one space of swamp', 'distance': '1', 'terrain': 'Swamp', 'structure': None, 'territory': None}
+        ]
+    elif board_choice == 2:
+        player_clues = [
+            {'clue':'The habitat is on water or desert', 'distance': '0', 'terrain': ['Desert','Water'], 'structure': None, 'territory': None},
+            {'clue':'The habitat is within two spaces of a shack', 'distance': '2', 'terrain': None, 'structure':{'type': 'Abandoned Shack', 'colour': None}, 'territory': None},
+            {'clue':'The habitat is within one space of swamp', 'distance': '1', 'terrain': 'Swamp', 'structure': None, 'territory': None},
+            {'clue':'The habitat is within two spaces of a cougar territory', 'distance': '2', 'terrain': None, 'structure': None, 'territory':'Cougar'}   
+        ]
+    #assign clues to players
+    player_clues_assigned = {}
+    for i in range(player_count):
+        #cycle through clues if there are fewer clues than players
+        clue = player_clues[i % len(player_clues)]
+        player_clues_assigned[str(i + 1)] = [clue]  #store as a list for uniformity
+
+    return player_clues_assigned
+
+def matches_clue_ai(hexagon, clues, hexagons):
+    hexagon_dict = {hex['id']: hex for hex in hexagons}  #map hexagons by ID for quick lookup
+
+    #function to get hexes neighbours
+    def get_neighbors(hex_id):
+        return hexagon_dict.get(hex_id, {}).get('neighbours', [])
+
+    for clue in clues:
+        relevant_hexes = set([hexagon['id']]) #relavent hexes 
+        current_hexes = set([hexagon['id']]) #adding the current hex itself
+        
+        for _ in range(int(clue['distance'])):  #loop through the number of distances 0 tp 3
+            next_hexes = set()
+            for hex_id in current_hexes:
+                next_hexes.update(get_neighbors(hex_id))
+            current_hexes = next_hexes  #move to the next lot of neighbors
+            relevant_hexes.update(current_hexes)  #add all current neighbors to the relevant set
+
+        #after building the set of relevant hexes ceck each one against the clue criteria
+        clue_matches = False  #variabe to determine if hex matches the clue
+        for hex_id in relevant_hexes:
+            current_hex = hexagon_dict.get(hex_id) #get hex
+            if not current_hex:
+                continue
+
+            #terrain check
+            if clue['terrain'] and current_hex['terrain'] not in clue['terrain']:
+                continue  #this hex does not match the terrain criteria
+
+            #structure check
+            if clue['structure']:
+                hex_structure = current_hex.get('structure', {}) #get the structure
+                if not hex_structure:
+                    continue  #current hex has no structure
+
+                #variables for type and colour checks
+                type_matches = True
+                colour_matches = True
+
+                #check structure type if in the clue
+                if 'type' in clue['structure']:
+                    type_matches = (hex_structure.get('type') == clue['structure'].get('type'))
+
+                #check structure colour if in the clue
+                if 'colour' in clue['structure']:
+                    colour_matches = (clue['structure'].get('colour') == hex_structure.get('colour'))
+
+                #only continue if both conditions are false
+                if not type_matches and not colour_matches:
+                    continue  #structure does not match
+
+            #territory check
+            if clue['territory'] and current_hex['territory'] != clue['territory']:
+                continue  #territory does not match
+
+            #if all checks are passed clue match is set to true
+            clue_matches = True
+            break  #exit the loop if a matching hex is found
+
+        if not clue_matches:
+            return False  #if no hex matches the clue return False
+
+    return True  #If all clues are matched return True
+
+#function for choosing the best hex (searching and asking)
+def ai_choose_hex(possible_hexes, ai_player_clue_list, hexagons):
+    hexagon_dict = {hex['id']: hex for hex in hexagons} #creates a dictionary of the hexagonas
+
+    #remove possible hexes with a sqaure peice already on them
+    possible_hexes = [hex for hex in possible_hexes if not any(piece['type'] == 'square' for piece in hex.get('pieces', []))]
+
+    #function to get neighbors
+    def get_neighbors(hex_id):
+        return hexagon_dict.get(hex_id, {}).get('neighbours', [])
+
+    #function to check if a hex matches a clue
+    def hex_matches_clue(hex_id, clue):
+        current_hex = hexagon_dict[hex_id]
+        distance = int(clue['distance'])  #convert distance to an integer
+
+        #direct comparison if distance is 0
+        if distance == 0:
+            return check_clue_match(current_hex, clue)
+        else:
+            #collect all hexes within the specified distance
+            hexes_to_check = {hex_id}
+            current_layer = {hex_id}
+            for _ in range(distance):
+                next_layer = set()
+                for h_id in current_layer:
+                    next_layer.update(get_neighbors(h_id))
+                current_layer = next_layer
+                hexes_to_check.update(next_layer)
+
+            #check each hex in the expanded area
+            for h_id in hexes_to_check:
+                if check_clue_match(hexagon_dict[h_id], clue):
+                    return True
+            return False
+
+
+    #function to determine if hex matches the clue conditions
+    def check_clue_match(hex, clue):
+        if clue['terrain'] and hex['terrain'] not in clue['terrain']:
+            return False
+        if clue['structure']:
+            struct = hex.get('structure', {})
+            if not struct:
+                return False
+            if 'type' in clue['structure'] and clue['structure']['type'] != struct.get('type'):
+                return False
+            if 'colour' in clue['structure'] and clue['structure']['colour'] != struct.get('colour'):
+                return False
+        if clue['territory'] and hex['territory'] != clue['territory']:
+            return False
+        return True
+
+
+
+    #dictionary to keep scores
+    hex_scores = {}
+    max_score = -1
+    #valuate each hex
+    for hex in possible_hexes:
+        hex_id = hex['id']
+        invalid_clues_count = 0
+
+        for clue in ai_player_clue_list:
+            if not hex_matches_clue(hex_id, clue):  
+                invalid_clues_count += 1
+
+        #track the score for each hex
+        hex_scores[hex_id] = invalid_clues_count
+
+        #determine the maximum score found so far
+        if invalid_clues_count > max_score:
+            max_score = invalid_clues_count
+
+        #print the score for each hex
+        print(f"Hex ID {hex_id} invalidates {invalid_clues_count} clues.")
+
+    #find all hexes with the maximum score
+    best_hexes = [hex for hex in possible_hexes if hex_scores[hex['id']] == max_score]
+
+    #randomly select a hex if there's a tie
+    chosen_hex = random.choice(best_hexes)
+    print("Chosen hex ID:", chosen_hex['id'])
+    return chosen_hex
+
+
+
+#ai Main funtion
+def ai_take_turn():
+    global current_player, game_phase, questioned_tile, question_mode, ask_active, search_active, question_response_player, search_tile, search_initiator, question_asker, search_mode
+    #booleans to make sute the ai only does one at a time
+    comp_respond_to_question = 1
+    comp_respond_to_search = 1
+
+    #check forplayer type and getting clues
+    if player_types[current_player] == 'computer':
+        ai_clues = player_clues.get(str(current_player), [])
+
+        #game phase check
+        if game_phase == 'asker_place_square':
+            #the ai is responing to their own search or question because of a square place
+            if current_player == search_initiator or question_asker:
+                #get all hexagons that dont match the players clue
+                possible_hexes = [hex for hex in hexagons if not matches_clue_ai(hex, ai_clues, hexagons)]
+
+                if possible_hexes:
+                    #randomly choose a hex to place a piece
+                    chosen_hex = random.choice(possible_hexes)
+                    place_piece(chosen_hex, 'square', current_player)
+                    print(f"AI placed {'square' if piece_type == 'square' else 'circle'} at ({chosen_hex['x']}, {chosen_hex['y']}).")
+                #variable setting
+                search_tile = None
+                search_initiator = None
+                questioned_tile = None
+                question_asker = None
+                #change game phase back
+                game_phase='main'
+                return
+        
+        #game phase check
+        elif game_phase == 'main':
+
+            #if there is nothin questioned or searched then its their turn to search
+            if not questioned_tile and not search_tile:
+                ai_QorS = random.randint (0,1)
+
+                
+                if ai_QorS == 0: #search
+                    #variable setting
+                    search_initiator = current_player
+                    search_mode = True
+                    ask_active = False
+                    comp_respond_to_search = 0
+                    print("Searching AI")
+                    #filter possible hexagons based on ai clues
+                    possible_hexes = [hex for hex in hexagons]
+                    if possible_hexes:
+                        for hex in possible_hexes:
+                            print(f"ID: {hex['id']}, Terrain: {hex['terrain']}, Structure: {hex['structure']}, Territory: {hex['territory']}")
+                        print(len(possible_hexes))
+                        #choose best hex and handle search
+                        chosen_hex = ai_choose_hex(possible_hexes, ai_player_clue_list, hexagons)
+                        handle_search(chosen_hex)
+ 
+                if ai_QorS == 1: #question
+                    #variable setting
+                    question_mode = True
+                    search_active = False  
+                    question_response_player = None 
+                    print("Select a player to respond to the question from the sidebar.")
+                    #if no questioning happening
+                    if question_mode and question_response_player is None:
+                        #chooses a random player to ask
+                        question_response_player = random.randint(1, PLAYER_COUNT)
+                        print(f"Player {question_response_player} selected to respond to the question.")
+                        print("Now select a hex to question.")
+                        #filter hexagons based on ai clues
+                        possible_hexes = [hex for hex in hexagons]
+                        for hex in possible_hexes:
+                            print(f"ID: {hex['id']}, Terrain: {hex['terrain']}, Structure: {hex['structure']}, Territory: {hex['territory']}")
+                        print(len(possible_hexes))
+                        if possible_hexes:
+                            #choose best hex and handle search
+                            chosen_hex = ai_choose_hex(possible_hexes, ai_player_clue_list, hexagons)
+                            handle_question(chosen_hex)
+                            comp_respond_to_question = 0
+
+            #responding to a question
+            if questioned_tile and comp_respond_to_question == 1:
+                possible_hexes = questioned_tile #possible hexes can only be the questioned hex
+                if possible_hexes:
+                    #choose a piece based on if the clue marches the hex
+                    chosen_hex = possible_hexes
+                    if not matches_clue_ai(chosen_hex, ai_clues, hexagons):
+                        place_piece(chosen_hex, 'square', current_player)
+                    if matches_clue_ai(chosen_hex, ai_clues, hexagons):
+                        place_piece(chosen_hex, 'circle', current_player)
+                    print(f"AI placed {'square' if piece_type == 'square' else 'circle'} at ({chosen_hex['x']}, {chosen_hex['y']}).")
+
+                        
+                print(f"Player {current_player} placed a square on the questioned hex.")
+            comp_respond_to_question = 1
+
+            #responding to a search
+            if search_tile and comp_respond_to_search == 1:
+                possible_hexes = search_tile #possible hexes can only be the questioned hex
+                if possible_hexes:
+                    chosen_hex = possible_hexes
+                    #choose a piece based on if the clue marches the hex
+                    if not matches_clue_ai(chosen_hex, ai_clues, hexagons):
+                        place_piece(chosen_hex, 'square', current_player)
+                    if matches_clue_ai(chosen_hex, ai_clues, hexagons):
+                        place_piece(chosen_hex, 'circle', current_player)
+                    print(f"AI placed {'square' if piece_type == 'square' else 'circle'} at ({chosen_hex['x']}, {chosen_hex['y']}).")
+                    print(f"Player {current_player} placed a square on the searched hex.")
+            comp_respond_to_search = 1
+
+        #game phase check
+        elif game_phase == 'initial':
+            #get all hexagons that don't match the clue
+            possible_hexes = [hex for hex in hexagons if not matches_clue_ai(hex, ai_clues, hexagons)]
+
+            if possible_hexes:
+                #randomly choose a hex to place a piece
+                chosen_hex = random.choice(possible_hexes)
+                for hex in possible_hexes:
+                    print(f"ID: {hex['id']}, Terrain: {hex['terrain']}, Structure: {hex['structure']}, Territory: {hex['territory']}")
+                print(len(possible_hexes))
+                place_piece(chosen_hex, 'square', current_player)
+                print(f"AI placed {'square' if piece_type == 'square' else 'circle'} at ({chosen_hex['x']}, {chosen_hex['y']}).")
+        
+            print("Switching to human player.")
+            return
+
+
+def main():
+    #show the main menu before starting the game
+    main_menu()
+
+    #start the game loop
+    running = True
+    while running:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.MOUSEBUTTONDOWN: #handling human mouse clicks
+                handle_mouse_click(event.pos)
+        if player_types[current_player] == 'computer': #handling ai turns
+            ai_take_turn()
+        #gameplay and updates
+        screen.fill((255, 255, 255))
+        draw_board()
+        draw_sidebar()
+        draw_bottom_bar()
+        pygame.display.update()  #update the display
+        clock.tick(FPS)
+
+    pygame.quit()
+    sys.exit()
+
+if __name__ == '__main__':
+    main()
